@@ -6,6 +6,8 @@ import time
 
 from elftools.elf.elffile import ELFFile
 
+from bindings import check_models
+
 
 def require(condition, message):
     if not condition:
@@ -106,4 +108,5 @@ def check_results():
 if __name__ == "__main__":
     check_compiler()
     check_code()
+    check_models()
     check_results()

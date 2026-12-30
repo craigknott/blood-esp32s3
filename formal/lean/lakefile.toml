@@ -1,0 +1,5 @@
+name = "pixel"
+defaultTargets = ["Model"]
+
+[[lean_lib]]
+name = "Model"
