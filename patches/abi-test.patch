@@ -1,0 +1,20 @@
+diff --git a/compiler/llvm/dual_target_tear_tests.blood b/compiler/llvm/dual_target_tear_tests.blood
+index 17f6f97..f472b6b 100644
+--- a/compiler/llvm/dual_target_tear_tests.blood
++++ b/compiler/llvm/dual_target_tear_tests.blood
+@@ -638,2 +638,10 @@ priv fn dt_verify_c_abi_ext_target(cc: str, dir: str, m: BirModule, f_exp: BirFu
+     let abi0 = for_function(m, mut e.memo.abi, f_exp)
++    if t is .Esp32s3 {
++        let refusal = try {
++            let _ = emit_export_wrapper_at(m, mut e, t, f_exp, abi0, "@impl_b", "u", "blood_ext_bool", StepCount.Off, [], RtMode.Library)?
++            ""
++        } catch { BodyGap { reason } => reason }
++        assert refusal == "esp32s3 exports require a u32 result and at most three arguments"
++        return
++    }
+     let exp_b = emit_export_wrapper_at(m, mut e, t, f_exp, abi0, "@impl_b", "u", "blood_ext_bool", StepCount.Off, [], RtMode.Program)?
+@@ -697,3 +705,3 @@ priv fn dt_verify_c_abi_ext_target(cc: str, dir: str, m: BirModule, f_exp: BirFu
+
+-test "all 10 TARGET_PROFILES match clang C ABI narrow integer, enum tag, and bool extensions across exports, extern calls, callbacks, and ObjC blocks" {
++test "all TARGET_PROFILES match clang C extensions and enforce their export restrictions" {
+     let m = dt_c_abi_ext_module()

@@ -6,7 +6,7 @@ This experiment compiles [one Blood function](kernel/pixel.blood) to native Xten
 
 ## Verify
 
-Use an Apple Silicon Mac with Xcode command line tools, Git, Make, curl, jq, tar, shasum, [uv](https://docs.astral.sh/uv/) and the [Espressif QEMU host libraries](https://docs.espressif.com/projects/esp-idf/en/v5.5.2/esp32s3/api-guides/tools/qemu.html) (Homebrew `libgcrypt glib pixman sdl2 libslirp`). Allow about 10 GB free for the first build. Use a checkout path without spaces.
+Use an Apple Silicon Mac with Xcode command line tools, Git, Make, curl, jq, tar, shasum, zstd, [uv](https://docs.astral.sh/uv/) and the [Espressif QEMU host libraries](https://docs.espressif.com/projects/esp-idf/en/v5.5.2/esp32s3/api-guides/tools/qemu.html) (Homebrew `libgcrypt glib pixman sdl2 libslirp`). Allow about 15 GB free for the first build, plus additional space for full compiler tests. Use a checkout path without spaces.
 
 ```sh
 make verify
@@ -28,10 +28,12 @@ Expected final output includes
 | --- | --- |
 | `make setup` | The release compiler and the locally patched `.tools/blood-s3` |
 | `make profiles` | Five Blood compiler test files covering target profiles, driver targets, crash layouts and runtime declarations |
+| `make formal` | Lean proofs of correct RGB565 packing, 16-bit range and independence from upper input bits |
+| `make compiler-test` | The separate full `compiler/` suite, with per-group logs in `build/suite/` |
 | `make host` | Stock Blood static library, generated header, host harness and `build/host.txt` |
 | `make library` | Target IR, `build/pixel.o` and `build/pixel.a` with no unresolved symbols |
 | `make firmware` | ESP-IDF application, bootloader, partition table, `build/idf/pixel.elf` and link map |
-| `make verify` | All stages, rejection checks, ELF and disassembly checks, QEMU boot and result comparison in `build/uart.log` |
+| `make verify` | Firmware, profiles, proofs, model comparison, rejection checks, ELF and disassembly checks, QEMU boot and result comparison in `build/uart.log` |
 
 The [Makefile](Makefile) sets the environment and runs the exact commands. From `kernel/`, the key compiler invocation is
 
@@ -63,7 +65,25 @@ The C harness calls `uint32_t pixel_rgb565(uint32_t red, uint32_t green, uint32_
 
 Expect ELF32 little-endian Xtensa, empty undefined-symbol output, a `call8` from C and an `entry a1, 32` through `retw.n` function with no calls. The heap-free claim applies to the Blood function. ESP-IDF provides startup, FreeRTOS and console I/O.
 
-The [verifier](scripts/verify.py) also checks that the stock compiler rejects the target. It checks seven refusals in the patched compiler covering the output mode, `run`, argument width, return width, argument count, potentially trapping arithmetic and OS-specific code. The five selected compiler test files are part of verification. The full upstream test suite was not run.
+The [verifier](scripts/verify.py) also checks that the stock compiler rejects the target. It checks seven refusals in the patched compiler covering the output mode, `run`, argument width, return width, argument count, potentially trapping arithmetic and OS-specific code.
+
+### Formal verification
+
+[Lean 4.36.0](formal/README.md) proves that both arithmetic models match the independent reference, fit in 16 bits and ignore input bits above bit 7 for all 2⁹⁶ input triples. `make verify` also compares those definitions with the current Blood expression and the linked Xtensa instructions, including the constant read from the ELF. Instruction decoding, the translation into Lean, ABI and hardware remain assumptions. The QEMU comparison tests the actual call on 264 examples.
+
+### Full compiler tests
+
+Run `make compiler-test` separately for all compiler groups. This uses the release seed to build and run tests from the patched Blood sources on the host. It follows the [nightly compiler selection](https://github.com/anomalyco/blood/blob/v0.0.28/.github/workflows/nightly.yml), split into individual directories and the top-level `bind_spec.blood` to reduce memory pressure. It includes compiler tests of the standard library. The separate upstream `std/`, `pkg/` and `apps/` jobs are outside this command.
+
+The [runner](scripts/compiler-suite.sh) downloads the [LLVM 23.1.1 macOS archive](https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.1) for the upstream code generation tests. It checks the tool versions and requires Node.js for WebAssembly execution (tested with v26.14.0). Rerun a group with `make compiler-test TARGETS=compiler/llvm/`. The command preserves failures in the exit status and records the tool versions and patch digests in each log.
+
+Allow tens of gigabytes of additional free space. Blood needs its temporary checkout fixtures outside the project to test cache isolation. These use the system temporary directory. Only local file transport is enabled for Git in the test process so the Git fixtures can clone local repositories. The `emit` tests use the resolved path of the temporary directory and the Apple Clang executable from `xcrun`, with no inherited `SDKROOT`. This keeps paths and compiler identities consistent in linker and object cache checks.
+
+The driver group can retain gigabytes of temporary executables. The [driver runner](scripts/driver-tests.py) asks Blood to list the eligible cases, runs up to 256 names at a time in separate temporary databases, and checks the names returned by each batch against the list. It runs the 19 `K2 verdicts:` cache tests with `BLOOD_DEV_BACKEND=llvm`. On this Mac the default backend missed two expected cache hits for packages with include directories. All assertions remain in place. The roster and individual results stay in `build/suite/drive-*.json`. Use `make compiler-test TARGETS=compiler/drive/` to repeat that group.
+
+These are Blood's reported host verdicts. Some upstream tests return early on macOS and still count as passes, including Linux-only sanitizer checks. Explicit skips and refusals have separate counters. This run does not cover the Linux nightly environment. The [ABI test patch](patches/abi-test.patch) keeps Clang's narrow-integer comparison and checks the expected refusal for an unsupported ESP32-S3 export. Existing targets retain their wrapper and callback checks.
+
+The [host patch](patches/host.patch) handles two compilation and filesystem differences. It adds Xtensa to the unsupported host architectures in a Windows COFF test. The test still runs on arm64. On macOS, creating a directory over a file with a trailing slash can produce `ENOTDIR`. The patch reports `EEXIST` when the last component is an existing non-directory, as Blood's disk interface expects.
 
 ## Scope and versions
 

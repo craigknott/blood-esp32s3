@@ -16,10 +16,19 @@ unexport BLOOD_CACHE_DIR XDG_CACHE_HOME
 export BLOOD_OFFLINE := 1
 
 .NOTPARALLEL:
-.PHONY: verify setup host library firmware profiles
-verify: firmware profiles
+.PHONY: verify setup host library firmware profiles formal compiler-test
+verify: firmware profiles formal
 	(cd build/idf && python -m esptool --chip esp32s3 merge_bin -o ../qemu.bin --fill-flash-size 2MB @flash_args)
-	"$(IDF_PYTHON_ENV_PATH)/bin/python" scripts/verify.py
+	"$(IDF_PYTHON_ENV_PATH)/bin/python" -B scripts/verify.py
+
+formal:
+	mkdir -p .tools/home .tools/tmp
+	sh formal/verify.sh
+
+compiler-test:
+	mkdir -p .tools/home .tools/tmp build
+	bash scripts/setup.sh blood
+	bash scripts/compiler-suite.sh $(TARGETS)
 
 profiles: setup
 	cd .tools/src && ../blood test compiler/codegen/target_profile_tests.blood \
@@ -29,14 +38,13 @@ profiles: setup
 setup: .tools/blood-s3
 	mkdir -p build
 
-.tools/ready: scripts/setup.sh requirements.txt
+.tools/ready: scripts/setup.sh requirements.txt patches/esp32s3.patch patches/abi-test.patch patches/host.patch
 	mkdir -p .tools/home .tools/tmp
 	bash scripts/setup.sh
 	touch $@
 
-.tools/blood-s3: .tools/ready patches/esp32s3.patch
-	cd .tools/src && (git apply --reverse --check -q ../../patches/esp32s3.patch || git apply ../../patches/esp32s3.patch)
-	cd .tools/src && ../blood load --stage-only . && ../blood build --dev blood.drive.main -o ../blood-s3
+.tools/blood-s3: .tools/ready
+	cd .tools/src && ../blood build --dev blood.drive.main -o ../blood-s3
 
 host: setup
 	cd kernel && blood check && blood lint
