@@ -54,7 +54,10 @@ for row in roster["exclusions"]:
 passed = failed = executed = refused = 0
 seen = []
 for label, batch, env in batches(names):
-    report, success = run(label, *batch, env=env)
+    args = [target, "--exact"]
+    for name in batch:
+        args.extend(["-k", name])
+    report, success = run(label, *args, env=env)
     actual = sorted(row["name"] for row in report["choices"])
     seen.extend(actual)
     if actual != batch or report["skipped"] or report["executed"] != len(batch):

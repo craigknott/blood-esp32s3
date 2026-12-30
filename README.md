@@ -79,7 +79,7 @@ The [runner](scripts/compiler-suite.sh) downloads the [LLVM 23.1.1 macOS archive
 
 Allow tens of gigabytes of additional free space. Blood needs its temporary checkout fixtures outside the project to test cache isolation. These use the system temporary directory. Only local file transport is enabled for Git in the test process so the Git fixtures can clone local repositories.
 
-For `drive` and `emit`, the [batch runner](scripts/batched-tests.py) asks Blood to list eligible cases, runs them in temporary databases and checks that all listed names ran exactly once. Rosters and individual results stay in `build/suite/` as JSON. The runner leaves assertions intact and isolates the following host settings.
+For `drive` and `emit`, the [batch runner](scripts/batched-tests.py) asks Blood to list eligible cases, selects them with `--exact -k` in temporary databases and checks that all listed names ran exactly once. This includes a test whose name ends with `/`, which Blood would otherwise interpret as a directory. Rosters and individual results stay in `build/suite/` as JSON. The runner leaves assertions intact and isolates the following host settings.
 
 - The driver group retains gigabytes of temporary executables, so it runs at most 256 names per batch. The 19 `K2 verdicts:` cache tests use `BLOOD_DEV_BACKEND=llvm`. On this Mac the default backend missed two expected cache hits for packages with include directories.
 - The emitter tests use the resolved path of the temporary directory for linker identity checks. The Darwin C and C++ alias test expects a cache key with no inherited `SDKROOT`. Other tests need the SDK path to compile C wrappers. Only the alias test runs with `SDKROOT` unset.
@@ -87,6 +87,8 @@ For `drive` and `emit`, the [batch runner](scripts/batched-tests.py) asks Blood 
 These are Blood's reported host verdicts. Some upstream tests return early on macOS and still count as passes, including Linux-only sanitizer checks. Explicit skips and refusals have separate counters. This run does not cover the Linux nightly environment. The [ABI test patch](patches/abi-test.patch) keeps Clang's narrow-integer comparison and checks the expected refusal for an unsupported ESP32-S3 export. Existing targets retain their wrapper and callback checks.
 
 The [host patch](patches/host.patch) handles two compilation and filesystem differences. It adds Xtensa to the unsupported host architectures in a Windows COFF test. The test still runs on arm64. On macOS, creating a directory over a file with a trailing slash can produce `ENOTDIR`. The patch reports `EEXIST` when the last component is an existing non-directory, as Blood's disk interface expects.
+
+Apple's linker rejects the undefined weak callback in one driver cache test. The [Darwin fixture patch](patches/darwin-callback.patch) supplies a weak zero-returning definition on Apple platforms. The test still requires exit codes 12 before adding the Blood callback, 32 after it overrides the weak definition and 33 after editing a C header. This fixture is separate from the ESP32-S3 firmware.
 
 ## Scope and versions
 

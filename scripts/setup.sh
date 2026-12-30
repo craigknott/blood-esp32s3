@@ -25,7 +25,7 @@ unpack() {
 checkout src anomalyco/blood v0.0.28 c3b7430d145ebedb7248e0b92a86780d14c8c211
 unpack blood https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-macos-arm64.tar.gz \
     67037f4b13d6e8eacfd9f320dac2a02f9f6fe393263bed06d02ba281db2d9ee1
-for patch in ../../patches/esp32s3.patch ../../patches/abi-test.patch ../../patches/host.patch; do
+for patch in ../../patches/esp32s3.patch ../../patches/abi-test.patch ../../patches/host.patch ../../patches/darwin-callback.patch; do
     git -C src apply --reverse --check -q "$patch" || git -C src apply "$patch"
 done
 if [[ ${1:-} == blood ]]; then

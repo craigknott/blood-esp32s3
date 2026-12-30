@@ -38,7 +38,7 @@ profiles: setup
 setup: .tools/blood-s3
 	mkdir -p build
 
-.tools/ready: scripts/setup.sh requirements.txt patches/esp32s3.patch patches/abi-test.patch patches/host.patch
+.tools/ready: scripts/setup.sh requirements.txt patches/esp32s3.patch patches/abi-test.patch patches/host.patch patches/darwin-callback.patch
 	mkdir -p .tools/home .tools/tmp
 	bash scripts/setup.sh
 	touch $@
