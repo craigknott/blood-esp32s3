@@ -33,9 +33,19 @@ index d5a20a1..301ecff 100644
 +        .Off => if p.is_windows() || t is .Esp32s3 { 32 } else { 64 }
      }
 diff --git a/compiler/codegen/target_profile.blood b/compiler/codegen/target_profile.blood
-index 29bfad7..b944e56 100644
+index 29bfad7..75582da 100644
 --- a/compiler/codegen/target_profile.blood
 +++ b/compiler/codegen/target_profile.blood
+@@ -1,6 +1,6 @@
+-/// Single source of truth for Blood's eighteen machine profiles.
++/// Single source of truth for Blood's machine profiles.
+ ///
+-/// `TargetSpec` closes Blood's twenty supported targets, and `TargetSpec.profile` projects every
++/// `TargetSpec` closes Blood's supported targets, and `TargetSpec.profile` projects every
+ /// `TargetProfile` using pure `Copy` enum fields (zero `str` fields, zero heap allocation).
+-/// `TARGET_PROFILES` lists the eighteen machine profiles in canonical order; both `compiler` and
++/// `TARGET_PROFILES` lists the machine profiles in canonical order; both `compiler` and
+ /// `blood.drive_core` project from here instead of repeating OS or triple switches.
 @@ -204,2 +204,3 @@ pub enum LlvmTarget {
      Aarch64Android,
 +    Esp32s3,
@@ -48,9 +58,11 @@ index 29bfad7..b944e56 100644
          TargetArch.Wasm32 => "wasm32",
 +        TargetArch.Xtensa => "xtensa",
      }
-@@ -335,3 +338,3 @@ pub struct TargetProfile {
- /// All eighteen machine profiles in canonical order, projected from [[TargetSpec.profile]].
+@@ -334,4 +337,4 @@ pub struct TargetProfile {
+
+-/// All eighteen machine profiles in canonical order, projected from [[TargetSpec.profile]].
 -pub const TARGET_PROFILES: [TargetProfile; 18] = [
++/// All machine profiles in canonical order, projected from [[TargetSpec.profile]].
 +pub const TARGET_PROFILES: [TargetProfile; 19] = [
      target_profile(.Aarch64MacOs), target_profile(.X86_64MacOs),
 @@ -345,2 +348,3 @@ pub const TARGET_PROFILES: [TargetProfile; 18] = [
@@ -70,6 +82,11 @@ index 29bfad7..b944e56 100644
      Wasm32(WasmEnv),
 +    Esp32s3,
  }
+@@ -574,3 +580,3 @@ impl std.Hash for TargetSpec {
+     fn hash(s: TargetSpec) -> u64 {
+-        // Hash the flat (llvm_target, env) pair so all 20 targets stay distinct.
++        // Hash the flat (llvm_target, env) pair so all targets stay distinct.
+         std.Hash.hash((s.llvm_target(), s.env()))
 @@ -612,2 +618,3 @@ pub fn TargetSpec.from_llvm(t: LlvmTarget) -> TargetSpec {
          .Aarch64Android => .Android,
 +        .Esp32s3 => .Esp32s3,
@@ -174,10 +191,29 @@ index 3429b14..181a17d 100644
 -                compiler.TargetArch.Wasm32 => ProfArch.Other
 +                compiler.TargetArch.Wasm32 | .Xtensa => ProfArch.Other
              }
+diff --git a/compiler/drive_core/target.blood b/compiler/drive_core/target.blood
+index 54b9a60..9b358bb 100644
+--- a/compiler/drive_core/target.blood
++++ b/compiler/drive_core/target.blood
+@@ -60,3 +60,3 @@ pub const ANDROID_ARM64: Target = Target { spec: .Android }
+ pub enum TargetInvalid {
+-    /// `text` is neither one of the eighteen short names nor a triple of a supported target.
++    /// `text` is neither one of the short names nor a triple of a supported target.
+     Unrecognized { text: str },
+@@ -160,3 +160,3 @@ pub fn Target.is_android(t: Target) -> bool {
+
+-/// The target `text` names: one of the eighteen short names (`macos-arm64`, `wasm32-wasi`,
++/// The target `text` names: one of the short names (`macos-arm64`, `wasm32-wasi`,
+ /// `ios-arm64`, `ios-sim-arm64`, `maccatalyst-arm64`, `tvos-sim-arm64`, `watchos-arm64`, ...),
 diff --git a/compiler/drive_core/target_tests.blood b/compiler/drive_core/target_tests.blood
-index 910a3de..8d91c66 100644
+index 910a3de..0df3f53 100644
 --- a/compiler/drive_core/target_tests.blood
 +++ b/compiler/drive_core/target_tests.blood
+@@ -1,3 +1,3 @@
+ /// Tests for `target.blood`: projection parity with `compiler/codegen/target_profile.blood` across
+-/// all eighteen `TARGET_PROFILES` rows and both Linux musl environments, short-name/triple/Pack
++/// all `TARGET_PROFILES` rows and both Linux musl environments, short-name/triple/Pack
+ /// round-trips, negative parsing refusals, and platform-specific manifest native inputs.
 @@ -76,2 +76,7 @@ priv fn target_test_cases() -> Vec<TargetSpecCase> {
          TargetSpecCase { target: ANDROID_ARM64, llvm_target: compiler.LlvmTarget.Aarch64Android, arch: compiler.TargetArch.Aarch64, os: compiler.TargetOsKind.Android, obj_format: compiler.ObjFormat.Elf, env: compiler.ParsedEnv.Android, short: "android-arm64", triple: "aarch64-unknown-linux-android28" },
 +        TargetSpecCase {
@@ -186,11 +222,21 @@ index 910a3de..8d91c66 100644
 +            short: "esp32s3", triple: "xtensa-esp-unknown-elf",
 +        },
      ]
+@@ -471,3 +476,3 @@ test "invalid names, bare architectures and unsupported combinations fail Target
+
+-test "all twenty canonical targets differ in equality, ordering, hash, Show, triple and Pack bytes" {
++test "all canonical targets differ in equality, ordering, hash, Show, triple and Pack bytes" {
+     let a: Target = Target.parse("macos-arm64")?
 @@ -483,3 +488,3 @@ test "all twenty canonical targets differ in equality, ordering, hash, Show, tri
      let all = target_test_all_canonical()
 -    assert all.len() == 20
 +    assert all.len() == 21
      for i in 0..all.len() {
+@@ -582,3 +587,3 @@ test "refuses x86_64 and wasm32 Apple app device, simulator and Catalyst triples
+
+-test "cartesian arch-vendor-os-env matrix accepts only aliases of the twenty canonical targets" {
++test "cartesian arch-vendor-os-env matrix accepts only aliases of the canonical targets" {
+     let arches: [str; 3] = ["aarch64", "x86_64", "wasm32"]
 diff --git a/compiler/drive_core/toolchain/link_toolchain.blood b/compiler/drive_core/toolchain/link_toolchain.blood
 index d5a07cb..3fa3d8d 100644
 --- a/compiler/drive_core/toolchain/link_toolchain.blood
