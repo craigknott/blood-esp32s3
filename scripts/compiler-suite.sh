@@ -36,11 +36,8 @@ if [[ $# -eq 0 ]]; then
 fi
 
 run_group() {
-    if [[ $1 == compiler/drive/ ]]; then
-        python3 "$root/scripts/driver-tests.py"
-    elif [[ $1 == compiler/emit/ ]]; then
-        env -u SDKROOT TMPDIR="$(cd /tmp && pwd -P)" BLOOD_CC="$(xcrun --find clang)" \
-            ../blood test --all-reaching --slowest 10 "$1"
+    if [[ $1 == compiler/drive/ || $1 == compiler/emit/ ]]; then
+        python3 "$root/scripts/batched-tests.py" "$1"
     else
         ../blood test --all-reaching --slowest 10 "$1"
     fi
