@@ -1,0 +1,4 @@
+Package {
+    name: "pixel"
+    ffi: Ffi { symbols: ["pixel_rgb565"] }
+}
