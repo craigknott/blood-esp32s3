@@ -1,0 +1,6 @@
+namespace pixel
+
+@export("pixel_rgb565")
+pub fn rgb565(red: u32, green: u32, blue: u32) -> u32 {
+    ((red & 0xf8) << 8) | ((green & 0xfc) << 3) | ((blue & 0xf8) >> 3)
+}

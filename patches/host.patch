@@ -1,0 +1,22 @@
+--- a/compiler/drive_core/disk.blood
++++ b/compiler/drive_core/disk.blood
+@@ -167,4 +167,10 @@
+             false
+         } else {
++            if std.os.macos() && kind is .NotDir && path.ends_with("/") {
++                let bare = path[0..std.path.trim_slashes(path)].clone()
++                if (try std.sys.Fs.stat(bare)).ok() is .Some(st) && !(st.kind is .Dir) {
++                    fail io(path, std.os.EEXIST)
++                }
++            }
+             fail fs_io(path, kind)
+         }
+--- a/compiler/emit/cc_tests.blood
++++ b/compiler/emit/cc_tests.blood
+@@ -2437,5 +2437,5 @@
+                 .X86_64 => ("x86_64-pc-windows-msvc", 0x64, 0x86)
+                 .Aarch64 => ("aarch64-pc-windows-msvc", 0x64, 0xaa)
+-                .Wasm32 => return
++                .Wasm32 | .Xtensa => return
+             }
+         let cc_path = blood.drive_core.cc_program()

@@ -1,0 +1,7 @@
+--- a/compiler/drive/build/product_membership_tests.blood
++++ b/compiler/drive/build/product_membership_tests.blood
+@@ -278,3 +278,3 @@
+         bp_write("$rn/src/c_magic.h", "#define C_MAGIC 12\n")?
+-        bp_write("$rn/src/c_magic.c", "#include \"c_magic.h\"\nextern unsigned long long cb_hook(void) __attribute__((weak));\nunsigned long long c_magic_val(void) { return (unsigned long long)C_MAGIC + (cb_hook ? cb_hook() : 0ULL); }\n")?
++        bp_write("$rn/src/c_magic.c", "#include \"c_magic.h\"\n#ifdef __APPLE__\n__attribute__((weak)) unsigned long long cb_hook(void) { return 0ULL; }\n#else\nextern unsigned long long cb_hook(void) __attribute__((weak));\n#endif\nunsigned long long c_magic_val(void) { return (unsigned long long)C_MAGIC + (cb_hook ? cb_hook() : 0ULL); }\n")?
+         bp_write("$rn/src/main.blood", main_n)?
